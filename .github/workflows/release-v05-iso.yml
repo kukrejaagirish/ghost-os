@@ -1,0 +1,35 @@
+name: Build and Attach v0.5 ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install xorriso
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorriso
+
+      - name: Download and verify base ISO and wallpaper overlay
+        run: |
+          curl -fL "https://drive.usercontent.google.com/download?id=14Y6fhCboKJmgsQwNrNHGkTX11pONnISf&export=download&confirm=t" -o orig.iso
+          echo "4f96e9e5b543007f129ae8f70297a0434478e6473c0b05464cc61617f2b4479c  orig.iso" | sha256sum -c -
+          curl -fL "https://airtap.ai/files/blob_OrpuPVU8lWR0aTvhskByIZkeCvqj/zz-wallpaper.squashfs" -o zz-wallpaper.squashfs
+          echo "bd1404a24a477fc326c2778410e1f1156b610028029d4751588ddca2dd2b2793  zz-wallpaper.squashfs" | sha256sum -c -
+
+      - name: Patch ISO with v0.5 wallpaper overlay
+        run: |
+          xorriso -indev orig.iso -outdev ghost-os-0.5-amd64.iso -boot_image any replay -map zz-wallpaper.squashfs /live/zz-wallpaper.squashfs
+          sha256sum ghost-os-0.5-amd64.iso
+          stat -c%s ghost-os-0.5-amd64.iso
+
+      - name: Upload ISO to GitHub Release v0.5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v0.5 ghost-os-0.5-amd64.iso --repo "${{ github.repository }}" --clobber
